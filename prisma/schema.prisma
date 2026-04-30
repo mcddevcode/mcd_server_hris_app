@@ -1,0 +1,587 @@
+generator client {
+  provider      = "prisma-client-js"
+  output        = "./client"
+  binaryTargets = ["native", "linux-musl-arm64-openssl-3.0.x"]
+}
+
+datasource db {
+  provider     = "mysql"
+  url          = env("DATABASE_URL")
+  relationMode = "prisma"
+}
+
+model users {
+  id                Int                 @id @default(autoincrement())
+  email             String              @unique @db.VarChar(100)
+  password          String              @db.VarChar(255)
+  full_name         String              @db.VarChar(150)
+  role              users_role          @default(USER)
+  is_active         Boolean             @default(true)
+  created_at        DateTime            @default(now()) @db.Timestamp(0)
+  updated_at        DateTime            @updatedAt @db.Timestamp(0)
+  employee_id       Int?
+  employees         employees?          @relation(fields: [employee_id], references: [id])
+  token             String?             @db.Text // tambahkan ini
+  employees_request employees_request[]
+  notification      notification[]
+
+  @@index([employee_id], map: "employee_id")
+}
+
+model offices {
+  id                  Int                @id @default(autoincrement())
+  name                String             @unique @db.VarChar(100)
+  latitude            Decimal            @db.Decimal(10, 8)
+  longitude           Decimal            @db.Decimal(11, 8)
+  radius_m            Int // radius dalam meter
+  employees           employee_offices[]
+  attendance_logs_in  attendance_logs[]  @relation("OfficeIn")
+  attendance_logs_out attendance_logs[]  @relation("OfficeOut")
+}
+
+model employee_offices {
+  id          Int       @id @default(autoincrement())
+  employee_id Int
+  office_id   Int
+  employees   employees @relation(fields: [employee_id], references: [id])
+  offices     offices   @relation(fields: [office_id], references: [id])
+
+  @@unique([employee_id, office_id])
+  @@index([employee_id], map: "employee_id")
+  @@index([office_id], map: "office_id")
+}
+
+model notification {
+  id                   Int                @id @default(autoincrement())
+  user_id              Int
+  employees_request_id Int?               @unique
+  employees_request    employees_request? @relation(fields: [employees_request_id], references: [id])
+  user                 users              @relation(fields: [user_id], references: [id])
+  message              String?
+  is_read              Boolean            @default(false)
+  request_date         DateTime           @updatedAt
+
+  @@index([employees_request_id], map: "employees_request_id")
+  @@index([user_id], map: "user_id")
+}
+
+model employees_request {
+  id                      Int                       @id @default(autoincrement())
+  user_id                 Int
+  full_name               String?                   @db.VarChar(150)
+  nik_ktp                 String?                   @db.VarChar(50)
+  gender                  employees_gender?
+  birth_date              DateTime?                 @db.Date
+  religion                String?                   @db.VarChar(50)
+  marital_status          employees_marital_status?
+  email                   String?                   @db.VarChar(100)
+  phone_number            String?                   @db.VarChar(20)
+  emergency_contact_name  String?                   @db.VarChar(100)
+  emergency_contact_phone String?                   @db.VarChar(20)
+  number_of_children      Int?
+  number_of_siblings      Int?
+  highest_education       String?                   @db.VarChar(100)
+  photo_url               String?                   @db.Text
+  reason                  String?
+  request_date            DateTime                  @updatedAt
+  status                  request_status
+  user                    users                     @relation(fields: [user_id], references: [id])
+  notification            notification?
+
+  @@index([user_id], map: "user_id")
+}
+
+model employees {
+  id                         Int                                   @id @default(autoincrement())
+  full_name                  String?                               @db.VarChar(150)
+  nik_ktp                    String?                               @db.VarChar(50)
+  gender                     employees_gender?
+  birth_date                 DateTime?                             @db.Date
+  religion                   String?                               @db.VarChar(50)
+  marital_status             employees_marital_status?
+  email                      String?                               @db.VarChar(100)
+  phone_number               String?                               @db.VarChar(20)
+  emergency_contact_name     String?                               @db.VarChar(100)
+  emergency_contact_phone    String?                               @db.VarChar(20)
+  number_of_children         Int?
+  number_of_siblings         Int?
+  highest_education          String?                               @db.VarChar(100)
+  photo_url                  String?                               @db.Text
+  default_shift_id           Int?
+  payroll_cycle              employee_payroll_policy_payroll_cycle @default(monthly)
+  payrolls                   payrolls[]
+  event_logs                 event_logs[]
+  attendance_logs            attendance_logs[]
+  overtime_requests          overtime_requests[]
+  employee_certifications    employee_certifications[]
+  payroll_deductions         payroll_deductions[]
+  employee_shift_assignments employee_shift_assignments[]
+  employee_skills            employee_skills[]
+  employee_warnings          employee_warnings[]
+  job_descriptions           job_descriptions[]
+  employee_addresses         employee_addresses[]
+  shifts                     shifts?                               @relation(fields: [default_shift_id], references: [id])
+  employee_positions         employee_positions[]
+  employee_salaries          employee_salaries[]
+  employee_kpi_scores        employee_kpi_scores[]
+  employee_family_members    employee_family_members[]
+  users                      users[]
+  employee_offices           employee_offices[]
+
+  @@index([default_shift_id], map: "default_shift_id")
+}
+
+model event_logs {
+  id            Int             @id @default(autoincrement())
+  employee_id   Int?
+  name          String?
+  description   String?         @db.Text
+  reason        String?         @db.Text
+  latitude_in   Decimal?        @db.Decimal(10, 8)
+  longitude_in  Decimal?        @db.Decimal(11, 8)
+  latitude_out  Decimal?        @db.Decimal(10, 8)
+  longitude_out Decimal?        @db.Decimal(11, 8)
+  start_time    DateTime?       @db.DateTime(0)
+  end_time      DateTime?       @db.DateTime(0)
+  eviden_in     String?         @db.VarChar(200)
+  eviden_out    String?         @db.VarChar(200)
+  employees     employees?      @relation(fields: [employee_id], references: [id])
+  status        status_approve? @default(NOT_YET)
+
+  @@index([employee_id], map: "employee_id")
+}
+
+model shifts {
+  id                         Int                          @id @default(autoincrement())
+  name                       String?                      @db.VarChar(100)
+  start_time                 DateTime?                    @db.Time(0)
+  end_time                   DateTime?                    @db.Time(0)
+  description                String?                      @db.Text
+  attendance_logs            attendance_logs[]
+  employees                  employees[]
+  employee_shift_assignments employee_shift_assignments[]
+}
+
+model attendance_logs {
+  id                  Int                     @id @default(autoincrement())
+  employee_id         Int?
+  shift_id            Int?
+  office_id_in        Int?
+  office_id_out       Int?
+  method_in           attendance_logs_method? @default(MOBILE)
+  method_out          attendance_logs_method?
+  log_time_in         DateTime?               @db.DateTime(0)
+  log_time_out        DateTime?               @db.DateTime(0)
+  geo_location_in_id  Int?                    @unique
+  geo_location_out_id Int?                    @unique
+  eviden_in           String?                 @db.VarChar(200)
+  eviden_out          String?                 @db.VarChar(200)
+  status_in           attendance_logs_status? @default(PRESENT)
+  status_out          attendance_logs_status?
+  remarks             String?                 @db.Text
+  employees           employees?              @relation(fields: [employee_id], references: [id])
+  geo_location_in     geo_locations?          @relation("GeoLocationIn", fields: [geo_location_in_id], references: [id], onDelete: Cascade)
+  geo_location_out    geo_locations?          @relation("GeoLocationOut", fields: [geo_location_out_id], references: [id], onDelete: Cascade)
+  shifts              shifts?                 @relation(fields: [shift_id], references: [id])
+  office_in           offices?                @relation("OfficeIn", fields: [office_id_in], references: [id])
+  office_out          offices?                @relation("OfficeOut", fields: [office_id_out], references: [id])
+
+  @@index([office_id_in], map: "office_id_in")
+  @@index([office_id_out], map: "office_id_out")
+  @@index([geo_location_in_id], map: "geo_location_in_id")
+  @@index([geo_location_out_id], map: "geo_location_out_id")
+  @@index([employee_id], map: "employee_id")
+  @@index([shift_id], map: "shift_id")
+}
+
+model employee_addresses {
+  id          Int                     @id @default(autoincrement())
+  employee_id Int?
+  type        employee_addresses_type
+  address     String?                 @db.Text
+  city        String?                 @db.VarChar(100)
+  province    String?                 @db.VarChar(100)
+  postal_code String?                 @db.VarChar(10)
+  created_at  DateTime?               @default(now()) @db.Timestamp(0)
+  employees   employees?              @relation(fields: [employee_id], references: [id])
+
+  @@index([employee_id], map: "employee_id")
+}
+
+model employee_certifications {
+  id                 Int        @id @default(autoincrement())
+  employee_id        Int?
+  certification_name String?    @db.VarChar(255)
+  institution        String?    @db.VarChar(100)
+  certification_date DateTime?  @db.Date
+  expiry_date        DateTime?  @db.Date
+  employees          employees? @relation(fields: [employee_id], references: [id])
+
+  @@index([employee_id], map: "employee_id")
+}
+
+model employee_family_members {
+  id              Int                                   @id @default(autoincrement())
+  employee_id     Int?
+  full_name       String?                               @db.VarChar(150)
+  relationship    employee_family_members_relationship?
+  gender          employee_family_members_gender?
+  birth_date      DateTime?                             @db.Date
+  education_level String?                               @db.VarChar(100)
+  occupation      String?                               @db.VarChar(100)
+  is_dependent    Boolean?                              @default(false)
+  employees       employees?                            @relation(fields: [employee_id], references: [id])
+
+  @@index([employee_id], map: "employee_id")
+}
+
+model employee_kpi_scores {
+  id              Int          @id @default(autoincrement())
+  employee_id     Int?
+  aspect_id       Int?
+  score           Decimal?     @db.Decimal(5, 2)
+  assessment_date DateTime?    @db.Date
+  employees       employees?   @relation(fields: [employee_id], references: [id])
+  kpi_aspects     kpi_aspects? @relation(fields: [aspect_id], references: [id])
+
+  @@index([aspect_id], map: "aspect_id")
+  @@index([employee_id], map: "employee_id")
+}
+
+model employee_positions {
+  id               Int             @id @default(autoincrement())
+  employee_id      Int?
+  position         String?         @db.VarChar(100)
+  department       String?         @db.VarChar(100)
+  org_structure_id Int?
+  start_date       DateTime?       @db.Date
+  end_date         DateTime?       @db.Date
+  employees        employees?      @relation(fields: [employee_id], references: [id])
+  org_structures   org_structures? @relation(fields: [org_structure_id], references: [id])
+
+  @@index([employee_id], map: "employee_id")
+  @@index([org_structure_id], map: "org_structure_id")
+}
+
+model employee_salaries {
+  id          Int        @id @default(autoincrement())
+  employee_id Int?
+  base_salary Decimal?   @db.Decimal(12, 2)
+  start_date  DateTime?  @db.Date
+  end_date    DateTime?  @db.Date
+  employees   employees? @relation(fields: [employee_id], references: [id])
+
+  @@index([employee_id], map: "employee_id")
+}
+
+model employee_shift_assignments {
+  id          Int        @id @default(autoincrement())
+  employee_id Int
+  shift_id    Int
+  work_date   DateTime   @db.Date
+  notes       String?    @db.Text
+  employees   employees? @relation(fields: [employee_id], references: [id])
+  shifts      shifts?    @relation(fields: [shift_id], references: [id])
+
+  @@index([employee_id], map: "employee_id")
+  @@index([shift_id], map: "shift_id")
+}
+
+model employee_skills {
+  id          Int                         @id @default(autoincrement())
+  employee_id Int?
+  skill_name  String?                     @db.VarChar(100)
+  skill_type  employee_skills_skill_type?
+  level       employee_skills_level?
+  description String?                     @db.Text
+  employees   employees?                  @relation(fields: [employee_id], references: [id])
+
+  @@index([employee_id], map: "employee_id")
+}
+
+model employee_tax_calculations {
+  id             Int      @id @default(autoincrement())
+  payroll_id     Int?
+  taxable_income Decimal? @db.Decimal(12, 2)
+  calculated_tax Decimal? @db.Decimal(12, 2)
+  tax_paid       Decimal? @db.Decimal(12, 2)
+  ptkp_status    String?  @db.VarChar(10)
+
+  @@index([payroll_id], map: "payroll_id")
+}
+
+model employee_warnings {
+  warning_id   Int                        @id @default(autoincrement())
+  employee_id  Int
+  period_start DateTime                   @db.Date
+  period_end   DateTime                   @db.Date
+  sp_level     employee_warnings_sp_level
+  issued_at    DateTime?                  @default(now()) @db.Timestamp(0)
+  employees    employees?                 @relation(fields: [employee_id], references: [id])
+
+  @@index([employee_id], map: "employee_id")
+}
+
+model geo_locations {
+  id               Int              @id @default(autoincrement())
+  name             String?          @db.VarChar(100)
+  latitude         Decimal?         @db.Decimal(10, 8)
+  longitude        Decimal?         @db.Decimal(11, 8)
+  radius_in_meters Int?
+  log_in           attendance_logs? @relation("GeoLocationIn")
+  log_out          attendance_logs? @relation("GeoLocationOut")
+}
+
+model holidays {
+  id          Int            @id @default(autoincrement())
+  date        DateTime       @db.Date
+  description String?        @db.VarChar(255)
+  type        holidays_type? @default(NATIONAL)
+}
+
+model job_descriptions {
+  id               Int        @id @default(autoincrement())
+  employee_id      Int?
+  position_name    String?    @db.VarChar(100)
+  org_structure_id Int?
+  description      String?    @db.Text
+  employees        employees? @relation(fields: [employee_id], references: [id])
+
+  @@index([employee_id], map: "employee_id")
+  @@index([org_structure_id], map: "org_structure_id")
+}
+
+model kpi_aspects {
+  id                  Int                   @id @default(autoincrement())
+  name                String?               @db.VarChar(100)
+  description         String?               @db.Text
+  employee_kpi_scores employee_kpi_scores[]
+}
+
+model org_structures {
+  id                 Int                  @id @default(autoincrement())
+  name               String               @db.VarChar(100)
+  parent_id          Int?
+  level              Int?                 @default(0)
+  parent             org_structures?      @relation("OrgParent", fields: [parent_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  children           org_structures[]     @relation("OrgParent")
+  employee_positions employee_positions[]
+
+  @@index([parent_id], map: "parent_id")
+}
+
+model overtime_approvals {
+  id                  Int                                 @id @default(autoincrement())
+  overtime_request_id Int
+  approver_id         Int
+  approval_level      overtime_approvals_approval_level?
+  approval_status     overtime_approvals_approval_status? @default(PENDING)
+  notes               String?                             @db.Text
+  approved_at         DateTime?                           @db.Timestamp(0)
+
+  @@index([approver_id], map: "approver_id")
+  @@index([overtime_request_id], map: "overtime_request_id")
+}
+
+model overtime_requests {
+  id            Int                       @id @default(autoincrement())
+  employee_id   Int
+  request_date  DateTime                  @db.Date
+  overtime_date DateTime                  @db.Date
+  start_time    DateTime                  @db.Time(0)
+  end_time      DateTime                  @db.Time(0)
+  reason        String?                   @db.Text
+  status        overtime_requests_status? @default(PENDING)
+  created_at    DateTime?                 @default(now()) @db.Timestamp(0)
+  employees     employees?                @relation(fields: [employee_id], references: [id])
+
+  @@index([employee_id], map: "employee_id")
+}
+
+model payroll_deductions {
+  deduction_id Int        @id @default(autoincrement())
+  employee_id  Int
+  date         DateTime   @db.Date
+  reason       String     @db.VarChar(50)
+  amount       Decimal    @default(0.00) @db.Decimal(12, 2)
+  created_at   DateTime?  @default(now()) @db.Timestamp(0)
+  employees    employees? @relation(fields: [employee_id], references: [id])
+
+  @@index([employee_id], map: "employee_id")
+}
+
+model payrolls {
+  id                  Int        @id @default(autoincrement())
+  employee_id         Int?
+  month               Int?       @db.Year
+  month_period        Int?       @db.TinyInt
+  basic_salary        Decimal?   @db.Decimal(12, 2)
+  bonus               Decimal?   @db.Decimal(12, 2)
+  deduction           Decimal?   @db.Decimal(12, 2)
+  net_salary          Decimal?   @db.Decimal(12, 2)
+  bank_account_number String?    @db.VarChar(100)
+  bank_name           String?    @db.VarChar(100)
+  sent_to_bank        Boolean?   @default(false)
+  created_at          DateTime?  @default(now()) @db.Timestamp(0)
+  employees           employees? @relation(fields: [employee_id], references: [id])
+
+  @@index([employee_id], map: "employee_id")
+}
+
+model recruitment_events {
+  id             Int                            @id @default(autoincrement())
+  recruitment_id Int?
+  event_type     recruitment_events_event_type?
+  event_date     DateTime?                      @db.DateTime(0)
+  note           String?                        @db.Text
+
+  @@index([recruitment_id], map: "recruitment_id")
+}
+
+model recruitments {
+  id               Int                  @id @default(autoincrement())
+  full_name        String?              @db.VarChar(150)
+  position_applied String?              @db.VarChar(100)
+  email            String?              @db.VarChar(100)
+  phone            String?              @db.VarChar(20)
+  status           recruitments_status? @default(APPLIED)
+  applied_date     DateTime?            @db.Date
+}
+
+model tax_brackets {
+  id          Int      @id @default(autoincrement())
+  lower_limit Decimal? @db.Decimal(12, 2)
+  upper_limit Decimal? @db.Decimal(12, 2)
+  tax_rate    Decimal? @db.Decimal(5, 2)
+}
+
+enum employee_payroll_policy_payroll_cycle {
+  weekly
+  monthly
+  hourly
+  biweekly
+}
+
+enum employee_addresses_type {
+  KTP
+  ASAL
+  DOMISILI
+}
+
+enum recruitment_events_event_type {
+  TEST
+  INTERVIEW
+  NEGOTIATION
+}
+
+enum employee_family_members_relationship {
+  SUAMI
+  ISTRI
+  ANAK
+  AYAH
+  IBU
+  SAUDARA
+}
+
+enum employee_skills_skill_type {
+  HARD
+  SOFT
+}
+
+enum employees_gender {
+  M
+  F
+}
+
+enum holidays_type {
+  NATIONAL
+  COMPANY
+}
+
+enum overtime_approvals_approval_level {
+  SUPERVISOR
+  HR
+  PM
+  GM
+}
+
+enum attendance_logs_method {
+  MOBILE
+  DEVICE
+}
+
+enum employee_family_members_gender {
+  M
+  F
+}
+
+enum employee_skills_level {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum employee_warnings_sp_level {
+  SP1
+  SP2
+  SP3
+}
+
+enum request_status {
+  WAITING
+  REJECTED
+  CONFIRM
+}
+
+enum overtime_approvals_approval_status {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum recruitments_status {
+  APPLIED
+  TEST
+  INTERVIEW
+  OFFERED
+  HIRED
+  REJECTED
+}
+
+enum employees_marital_status {
+  SINGLE
+  MARRIED
+  DIVORCED
+  WIDOW
+}
+
+enum overtime_requests_status {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum attendance_logs_status {
+  PRESENT
+  LATE
+  SICK
+  LEAVE
+  UIN
+  ALPHA
+  NO_FINGER
+  OVERTIME
+  ON_TIME_OUT
+}
+
+enum users_role {
+  ADMIN
+  HR
+  USER
+}
+
+enum status_approve {
+  NOT_YET
+  WAITING
+  APPROVED
+  REJECT
+}

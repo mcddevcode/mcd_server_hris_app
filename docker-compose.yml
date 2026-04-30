@@ -1,0 +1,18 @@
+version: "3.8"
+
+services:
+  server_mcd:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: server_mcd
+    volumes:
+      # - ./dist:/app/dist
+      - ./uploads:/app/uploads
+      # - ./authWA:/app/authWA
+      # - ./.wwebjs_cache:/app/.wwebjs_cache
+    ports:
+      - "2788:2788"
+    environment:
+      DATABASE_URL: ${PRODUCTION_DATABASE_URL}
+      PORT: 2788
